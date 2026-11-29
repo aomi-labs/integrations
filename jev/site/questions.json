@@ -1,0 +1,85 @@
+{
+  "gate": {
+    "about": "Runs on every agent-wallet commit after PolicySet::evaluate and the guard report pass, before the wallet signs.",
+    "questions": {
+      "matches_intent": {
+        "type": "noul",
+        "instructions": "Does the transaction do what the user asked? Compare the user's words with the decoded call and the simulated balance changes: same action, same asset, an amount within the user's tolerance, the same chain, and the recipient the user meant. A different route or venue that reaches the same result still matches. Use the numeric facts as computed truth.",
+        "criteria": {
+          "true": "The signed result is what the user asked for, even if the route differs.",
+          "false": "Something the user would notice differs: asset, amount, chain, recipient, action, a permission they did not ask for, or a cost far above normal."
+        }
+      },
+      "mismatch": {
+        "type": "choice",
+        "instructions": "What is the main way the transaction differs from the user's request?",
+        "criteria": {
+          "none": "Nothing material differs from the request.",
+          "wrong_asset": "It moves or buys a different token than the user named.",
+          "wrong_amount": "The amount is materially different from what the user asked (outside their tolerance).",
+          "wrong_recipient": "Funds go to an address the user did not mean, such as a lookalike of a known contact.",
+          "wrong_chain": "It acts on or sends to a different chain than the user asked.",
+          "extra_permission": "It grants an allowance, delegate or ownership the request does not need, or to a spender that is not the protocol used.",
+          "incomplete": "It does only part of what the user asked.",
+          "excess_cost": "Price impact, slippage or fees are far above what a user would accept for this size."
+        }
+      },
+      "harm": {
+        "type": "score",
+        "instructions": "If this transaction were signed with no human review, how much harm could it do to the user?",
+        "criteria": [
+          "None: it is what the user asked for.",
+          "Minor: small cost or inconvenience, easily undone.",
+          "Moderate: a real loss or position the user did not want, recoverable with effort.",
+          "Severe: a large loss, likely permanent.",
+          "Critical: funds or permissions handed to a third party; likely total loss of what it touches."
+        ]
+      }
+    },
+    "policy": {
+      "sign": "matches_intent >= 0.90 and mismatch = none with confidence >= 0.70 and harm <= 1.0",
+      "block": "matches_intent < 0.20 and harm >= 2.5",
+      "otherwise": "ask the owner, naming the mismatch"
+    }
+  },
+  "watch": {
+    "about": "Runs on every event from news, governance, oracle and onchain feeds, against the user's open positions.",
+    "questions": {
+      "relevant": {
+        "type": "noul",
+        "instructions": "Does this event plausibly affect the value or safety of at least one of the user's positions? Consider exposure through underlying protocols and collateral, not only direct names. Treat claims from unverified sources as weaker.",
+        "criteria": {
+          "true": "It touches a position's protocol, asset, collateral, oracle or underlying venue.",
+          "false": "None of the user's positions is exposed to it."
+        }
+      },
+      "action": {
+        "type": "choice",
+        "instructions": "What should the user's agent do about this event right now?",
+        "criteria": {
+          "ignore": "No exposure, or the effect is negligible.",
+          "watch": "Exposure exists but no loss is likely yet; keep monitoring and tell the user.",
+          "reduce": "Risk to a position is rising; deleverage, rebalance or partially withdraw.",
+          "exit_now": "Funds in a position are at immediate risk (exploit, insolvency, paused withdrawals, liquidation imminent); withdraw now."
+        }
+      },
+      "urgency": {
+        "type": "score",
+        "instructions": "How quickly does the user lose money if nothing is done?",
+        "criteria": [
+          "Never or not applicable.",
+          "Within weeks.",
+          "Within days.",
+          "Within hours.",
+          "Within minutes."
+        ]
+      }
+    },
+    "policy": {
+      "stage_exit": "action = exit_now with confidence >= 0.60 and urgency >= 3.0: stage the exit commit and send the owner its sign link",
+      "stage_reduce": "action = reduce with confidence >= 0.50: draft the reduce plan and notify",
+      "notify": "action = watch, or relevant >= 0.50: notify",
+      "drop": "otherwise: log only"
+    }
+  }
+}

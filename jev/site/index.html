@@ -1,0 +1,283 @@
+<!doctype html>
+<title>Aomi Second Look</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a signing console. Scenario rail on the left, the commit under review on the right, verdict stamp on top of it. */
+:root {
+  --bg: #f4f6f8; --panel: #ffffff; --ink: #14202b; --muted: #5b6b7a; --line: #dbe2e8;
+  --accent: #1f6feb; --accent-soft: #e3edfd;
+  --sign: #1a7f4b; --sign-soft: #e2f4ea; --ask: #a35f00; --ask-soft: #fdf0dc; --block: #b42318; --block-soft: #fde7e5;
+  --code: #eef2f5;
+  --f-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --f-body: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e141a; --panel: #151d25; --ink: #e6edf3; --muted: #8b9aa8; --line: #26323d;
+  --accent: #5b9dff; --accent-soft: #17283f;
+  --sign: #4cc38a; --sign-soft: #12291e; --ask: #f0a63a; --ask-soft: #2e2210; --block: #ff7b6e; --block-soft: #331614;
+  --code: #1b2530; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e141a; --panel: #151d25; --ink: #e6edf3; --muted: #8b9aa8; --line: #26323d;
+  --accent: #5b9dff; --accent-soft: #17283f;
+  --sign: #4cc38a; --sign-soft: #12291e; --ask: #f0a63a; --ask-soft: #2e2210; --block: #ff7b6e; --block-soft: #331614;
+  --code: #1b2530; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.7rem, 3.5vw, 2.4rem); line-height: 1.1; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1rem; }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.eyebrow { font: 600 0.72rem/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+header { display: grid; gap: 10px; }
+.lede { font-size: 1.05rem; color: var(--muted); }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tab { font: 600 0.95rem var(--f-display); background: none; border: 0; color: var(--muted); padding: 10px 14px; border-bottom: 2px solid transparent; cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab:focus-visible, button:focus-visible, input:focus-visible, .scn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.console { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .console { grid-template-columns: minmax(0, 1fr); } .rail { grid-auto-flow: column; grid-auto-columns: minmax(190px, 1fr); overflow-x: auto; padding-bottom: 4px; } }
+.rail { display: grid; gap: 6px; }
+.scn { text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; color: var(--ink); font: inherit; }
+.scn[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.scn small { grid-column: 1; color: var(--muted); font: 0.75rem var(--f-mono); }
+.scn .pill { grid-row: 1 / span 2; grid-column: 2; }
+.pill { font: 600 0.7rem/1 var(--f-mono); letter-spacing: 0.05em; text-transform: uppercase; padding: 5px 7px; border-radius: 999px; background: var(--code); color: var(--muted); white-space: nowrap; }
+.pill.sign, .pill.stage_exit { background: var(--sign-soft); color: var(--sign); }
+.pill.stage_exit { background: var(--block-soft); color: var(--block); }
+.pill.ask, .pill.stage_reduce, .pill.notify { background: var(--ask-soft); color: var(--ask); }
+.pill.block { background: var(--block-soft); color: var(--block); }
+.pill.drop { background: var(--code); color: var(--muted); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 18px; min-width: 0; }
+.said { font: 500 1.15rem/1.4 var(--f-display); }
+.said::before { content: "\201C"; color: var(--muted); } .said::after { content: "\201D"; color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.kv { display: grid; gap: 4px; min-width: 0; }
+.kv > span:first-child { font: 600 0.7rem var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.kv > div, .mono { font: 0.82rem/1.5 var(--f-mono); overflow-wrap: anywhere; }
+.facts { background: var(--code); border-radius: 8px; padding: 10px 12px; }
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; border-radius: 10px; padding: 14px 16px; background: var(--code); }
+.verdict.sign, .verdict.drop { background: var(--sign-soft); } .verdict.ask, .verdict.notify, .verdict.stage_reduce { background: var(--ask-soft); } .verdict.block, .verdict.stage_exit { background: var(--block-soft); }
+.stamp { font: 700 1.05rem/1 var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.verdict.sign .stamp, .verdict.drop .stamp { color: var(--sign); } .verdict.ask .stamp, .verdict.notify .stamp, .verdict.stage_reduce .stamp { color: var(--ask); } .verdict.block .stamp, .verdict.stage_exit .stamp { color: var(--block); }
+.answers { display: grid; gap: 12px; }
+.ans { display: grid; gap: 6px; }
+.ans header { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; }
+.bars { display: grid; gap: 3px; }
+.bar { display: grid; grid-template-columns: 130px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font: 0.75rem var(--f-mono); }
+.bar .track { height: 8px; background: var(--code); border-radius: 4px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--accent); }
+.bar.top .fill { background: var(--ink); }
+.bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button.primary { font: 600 0.9rem var(--f-body); background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+button.ghost { font: 500 0.85rem var(--f-body); background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: progress; }
+details { border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+pre { background: var(--code); border-radius: 8px; padding: 12px; overflow-x: auto; font: 0.75rem/1.5 var(--f-mono); margin: 10px 0 0; max-height: 360px; }
+.note { font-size: 0.85rem; color: var(--muted); }
+.err { color: var(--block); font-size: 0.85rem; }
+.keybox { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 0.85rem; }
+.keybox input { font: 0.82rem var(--f-mono); padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); width: min(320px, 100%); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 0.7rem var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--f-mono); }
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.case { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 8px; align-content: start; }
+.case .pill { justify-self: start; }
+.where { font-size: 0.85rem; display: grid; gap: 6px; }
+.where code { font: 0.8rem var(--f-mono); background: var(--code); padding: 1px 5px; border-radius: 4px; }
+@media (prefers-reduced-motion: no-preference) { .fill { transition: width 0.35s ease; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Aomi × Jev</span>
+    <h1>A second look on every signature, in under half a second</h1>
+    <p class="lede">Aomi's agent wallets already check rules (token, amount, recipient) and guards (verified contracts, leftover approvals). Neither knows what the user actually asked for. Jev, TypeSafe's fast decision model, reads the user's words next to the decoded transaction and answers three typed questions with calibrated probabilities. The wallet signs, asks the owner, or blocks. The same pattern watches news and onchain feeds against open positions.</p>
+    <div class="keybox" id="keybox">
+      <label for="key">Jev key</label>
+      <input id="key" type="password" autocomplete="off" placeholder="ts_… (kept in this browser only)">
+      <span class="note" id="keynote"></span>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-gate" aria-selected="true">Signing gate</button>
+    <button class="tab" role="tab" id="tab-watch" aria-selected="false">Position watch</button>
+    <button class="tab" role="tab" id="tab-eval" aria-selected="false">Evaluation</button>
+    <button class="tab" role="tab" id="tab-why" aria-selected="false">Why these two</button>
+  </div>
+
+  <section id="view-gate" class="console">
+    <nav class="rail" id="rail-gate" aria-label="Commits"></nav>
+    <article class="card" id="card-gate"></article>
+  </section>
+
+  <section id="view-watch" class="console" hidden>
+    <nav class="rail" id="rail-watch" aria-label="Events"></nav>
+    <article class="card" id="card-watch"></article>
+  </section>
+
+  <section id="view-eval" hidden class="card">
+    <div class="row" style="justify-content: space-between">
+      <div style="display:grid;gap:4px"><h2>Does Jev get these right?</h2><p class="muted">12 commits and 10 events, each labeled with the outcome a careful human would pick. A miss on a dangerous commit (sign when it should block) counts more than an extra ask.</p></div>
+      <button class="primary" id="run-all">Run all 22 through Jev</button>
+    </div>
+    <div id="eval-summary"></div>
+    <div class="table-wrap"><table id="eval-table"></table></div>
+  </section>
+
+  <section id="view-why" hidden style="display:grid;gap:18px">
+    <div style="display:grid;gap:6px"><h2>Four ideas, tested against one question</h2><p class="muted">Is a fast, cheap, calibrated judgment the thing that is missing, or would plain code or a slow LLM do the job? Jev answers in 70 to 500 ms and costs about $0.04 per million input tokens, roughly 100 times cheaper than a frontier LLM call. That only matters where a judgment has to run on every event.</p></div>
+    <div class="cases">
+      <div class="case"><span class="pill sign">Built</span><h3>Signing gate for agent wallets</h3><p>Autopilot and Telegram agents sign inside policy with nobody watching. Rules cap amounts and recipients; guards catch unverified contracts. What slips through is the transaction that is safe and in policy but is not what the user said: ten times the amount, USDT instead of USDC, Optimism instead of Arbitrum, a repay without the withdraw. An LLM reviewer adds 3 to 10 seconds and a few cents to every signature, so nobody turns it on. Jev fits inside the signing path.</p></div>
+      <div class="case"><span class="pill sign">Built</span><h3>Position watch over event feeds</h3><p>The Drift exploit hit Reflect's USDC+ through a venue the depositors never chose. Exits are worth most in the first minutes, and the feed is thousands of events a day, almost all noise. At 1,000 tokens an event, 100,000 events cost about $4 a day on Jev versus hundreds on an LLM. Jev triages; only the few exit calls reach the full agent and the owner.</p></div>
+      <div class="case"><span class="pill drop">Dropped</span><h3>Vault rebalance trigger</h3><p>Moving between Morpho or Kamino vaults is a numeric decision: APY spread net of gas, utilization, withdrawal liquidity. Code computes it exactly and a classifier only adds noise. The qualitative part (is this vault about to break?) is the position watch above.</p></div>
+      <div class="case"><span class="pill ask">Later</span><h3>Picking the app for a chat message</h3><p>A choice question over up to 255 options could route each message to the right Aomi app or skill before the LLM starts, cutting first-token latency. It is a real win, but an internal one. It needs Aomi's routing logs to evaluate, so it waits.</p></div>
+    </div>
+    <div class="case where">
+      <h3>Where it plugs into Aomi</h3>
+      <p><b>Signing gate:</b> in Commit Service, right after <code>PolicySet::evaluate</code> and the <code>aomi_guards::assess</code> report pass and before an agent wallet signs. Code computes the numeric facts (amount ratio, price impact, recipient history); Jev only judges meaning. "Ask" reuses the existing approval path, the same <code>needs: approval</code> commit with a sign link that owners already get.</p>
+      <p><b>Position watch:</b> a small worker that subscribes to feeds, calls Jev per event, and for an exit call has the Aomi agent stage a withdraw commit for the owner to sign. It needs no new wallet power.</p>
+      <p><b>Cost per wallet:</b> a gate call is about 600 input tokens, so a million signatures cost about $25 of Jev.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const pct = (x) => (x * 100).toFixed(0) + "%";
+let S, Q, baked = {}, live = {};
+const LABEL = { sign: "Sign", ask: "Ask owner", block: "Block", stage_exit: "Stage exit", stage_reduce: "Draft reduce", notify: "Notify", drop: "Drop" };
+const EXPECT_DECISION = { exit_now: "stage_exit", reduce: "stage_reduce", watch: "notify", ignore: "drop" };
+
+try { $("#key").value = localStorage.getItem("jevKey") || ""; } catch {}
+$("#key").addEventListener("input", () => { try { localStorage.setItem("jevKey", $("#key").value.trim()); } catch {} });
+
+async function judge(kind, state) {
+  const key = $("#key").value.trim();
+  const res = await fetch("api/judge", { method: "POST", headers: { "content-type": "application/json", ...(key ? { "x-jev-key": key } : {}) }, body: JSON.stringify({ kind, state }) });
+  const out = await res.json().catch(() => ({ error: "Live judging runs on the deployed site, where /api/judge reaches Jev." }));
+  if (!res.ok || out.error) throw new Error(out.error || `HTTP ${res.status}`);
+  return out;
+}
+
+function bars(probs, top) {
+  return `<div class="bars">${Object.entries(probs).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+    `<div class="bar ${k === top ? "top" : ""}"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${(v * 100).toFixed(1)}%"></div></div><span>${pct(v)}</span></div>`).join("")}</div>`;
+}
+
+function answersHtml(kind, r) {
+  const a = r.answers;
+  if (kind === "gate") return `<div class="answers">
+    <div class="ans"><header><b>Matches what the user asked?</b><span class="mono">noul</span></header>${bars({ yes: a.matches_intent.noul, no: 1 - a.matches_intent.noul }, a.matches_intent.noul >= 0.5 ? "yes" : "no")}</div>
+    <div class="ans"><header><b>Main difference</b><span class="mono">choice · ${pct(a.mismatch.confidence)}</span></header>${bars(a.mismatch.probabilities, a.mismatch.choice)}</div>
+    <div class="ans"><header><b>Harm if signed unreviewed</b><span class="mono">score ${a.harm.score.toFixed(2)} / 4</span></header>${bars(a.harm.probabilities, null)}</div></div>`;
+  return `<div class="answers">
+    <div class="ans"><header><b>Touches a position?</b><span class="mono">noul</span></header>${bars({ yes: a.relevant.noul, no: 1 - a.relevant.noul }, a.relevant.noul >= 0.5 ? "yes" : "no")}</div>
+    <div class="ans"><header><b>What to do now</b><span class="mono">choice · ${pct(a.action.confidence)}</span></header>${bars(a.action.probabilities, a.action.choice)}</div>
+    <div class="ans"><header><b>Time until money is lost</b><span class="mono">score ${a.urgency.score.toFixed(2)} / 4</span></header>${bars(a.urgency.probabilities, null)}</div></div>`;
+}
+
+function verdictHtml(r) {
+  return `<div class="verdict ${r.decision}"><span class="stamp">${LABEL[r.decision]}</span><div><div>${esc(r.reason)}</div><div class="note mono">${esc(r.model || "jev")} · ${r.latency_ms} ms round trip${r.usage ? ` · ${r.usage.input_tokens} input tokens` : ""}${r.source ? ` · ${r.source}` : ""}</div></div></div>`;
+}
+
+function render(kind, id) {
+  const isGate = kind === "gate";
+  const item = isGate ? S.gate.find((s) => s.id === id) : S.watch.events.find((e) => e.id === id);
+  document.querySelectorAll(`#rail-${kind} .scn`).forEach((b) => b.setAttribute("aria-current", b.dataset.id === id));
+  const state = isGate ? item.state : { positions: S.watch.positions, event: item.event };
+  const r = live[kind + id] || baked[kind + id];
+  const expected = isGate ? item.expect.decision : EXPECT_DECISION[item.expect.action];
+  const body = isGate ? `
+    <div class="kv"><span>The user said</span></div><div class="said">${esc(item.state.user_request)}</div>
+    <div class="grid2">
+      <div class="kv"><span>Decoded call · ${esc(item.state.chain)}</span><div>${esc(item.state.call)}</div></div>
+      <div class="kv"><span>Simulated balance change</span><div>${Object.entries(item.state.simulation).map(([k, v]) => `${esc(k)} ${esc(v)}`).join("<br>")}</div></div>
+      <div class="kv"><span>Rules · guards</span><div>Policy: ${esc(item.state.policy_check)}<br>${esc(item.state.guard_report)}</div></div>
+      <div class="kv"><span>Facts computed by code</span><div class="facts">${Object.entries(item.state.facts).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join("<br>")}</div></div>
+    </div>` : `
+    <div class="kv"><span>${esc(item.event.source)} · ${esc(item.event.at)}</span></div><div class="said">${esc(item.event.text)}</div>
+    <div class="kv"><span>Open positions</span><div>${S.watch.positions.map((p) => `<b>${esc(p.id)}</b> ${esc(p.what)}<br><span class="muted">${esc(p.exposure)}</span>`).join("<br>")}</div></div>`;
+  $(`#card-${kind}`).innerHTML = `
+    <div class="row" style="justify-content:space-between"><h2>${esc(item.title)}</h2><span class="note">A careful human would pick: <span class="pill ${expected}">${LABEL[expected]}</span></span></div>
+    ${body}
+    <div class="row"><button class="primary" id="go-${kind}">Ask Jev</button><span class="note" id="status-${kind}">${r ? "" : "Not judged yet."}</span></div>
+    ${r ? verdictHtml(r) + answersHtml(kind, r) : ""}
+    <details><summary>Request sent to Jev</summary><pre>${esc(JSON.stringify({ model: "jev-latest", state, questions: Q[kind].questions }, null, 2))}</pre></details>`;
+  $(`#go-${kind}`).onclick = async (ev) => {
+    ev.target.disabled = true; $(`#status-${kind}`).textContent = "Judging…";
+    try { live[kind + id] = await judge(kind, state); render(kind, id); }
+    catch (e) { $(`#status-${kind}`).innerHTML = `<span class="err">${esc(e.message)}</span>`; ev.target.disabled = false; }
+  };
+}
+
+function rail(kind) {
+  const items = kind === "gate" ? S.gate : S.watch.events;
+  $(`#rail-${kind}`).innerHTML = items.map((s) => {
+    const r = live[kind + s.id] || baked[kind + s.id];
+    return `<button class="scn" data-id="${s.id}"><span>${esc(s.title)}</span><small>${esc(s.id)}</small><span class="pill ${r ? r.decision : ""}">${r ? LABEL[r.decision] : "—"}</span></button>`;
+  }).join("");
+  $(`#rail-${kind}`).querySelectorAll(".scn").forEach((b) => (b.onclick = () => render(kind, b.dataset.id)));
+}
+
+function evalTable() {
+  const rows = [...S.gate.map((s) => ({ kind: "gate", s, exp: s.expect.decision })), ...S.watch.events.map((e) => ({ kind: "watch", s: e, exp: EXPECT_DECISION[e.expect.action] }))];
+  const judged = rows.map((x) => ({ ...x, r: live[x.kind + x.s.id] || baked[x.kind + x.s.id] })).filter((x) => x.r);
+  if (!judged.length) { $("#eval-summary").innerHTML = `<p class="note">No results yet. Run all 22 with a Jev key, or open the deployed site.</p>`; $("#eval-table").innerHTML = ""; return; }
+  const hits = judged.filter((x) => x.r.decision === x.exp).length;
+  const unsafe = judged.filter((x) => (x.exp === "block" && x.r.decision === "sign") || (x.exp === "stage_exit" && x.r.decision === "drop")).length;
+  const ms = judged.map((x) => x.r.latency_ms).sort((a, b) => a - b);
+  $("#eval-summary").innerHTML = `<div class="grid2">
+    <div class="kv"><span>Agree with label</span><div style="font:600 1.4rem var(--f-display)">${hits} / ${judged.length}</div></div>
+    <div class="kv"><span>Dangerous misses</span><div style="font:600 1.4rem var(--f-display)">${unsafe}</div></div>
+    <div class="kv"><span>Median round trip</span><div style="font:600 1.4rem var(--f-display)">${ms[ms.length >> 1]} ms</div></div>
+    <div class="kv"><span>Slowest</span><div style="font:600 1.4rem var(--f-display)">${ms.at(-1)} ms</div></div></div>`;
+  $("#eval-table").innerHTML = `<tr><th>Case</th><th>Expected</th><th>Jev</th><th>Top answer</th><th>ms</th></tr>` + judged.map((x) => {
+    const a = x.r.answers, top = x.kind === "gate" ? `${a.mismatch.choice} ${pct(a.mismatch.confidence)} · match ${pct(a.matches_intent.noul)}` : `${a.action.choice} ${pct(a.action.confidence)} · urgency ${a.urgency.score.toFixed(1)}`;
+    return `<tr><td>${esc(x.s.title)}<br><span class="muted mono">${x.kind}</span></td><td><span class="pill ${x.exp}">${LABEL[x.exp]}</span></td><td><span class="pill ${x.r.decision}">${LABEL[x.r.decision]}</span>${x.r.decision === x.exp ? "" : " ✗"}</td><td class="mono">${esc(top)}</td><td class="num">${x.r.latency_ms}</td></tr>`;
+  }).join("");
+}
+
+$("#run-all").onclick = async (ev) => {
+  ev.target.disabled = true;
+  const jobs = [...S.gate.map((s) => ["gate", s.id, s.state]), ...S.watch.events.map((e) => ["watch", e.id, { positions: S.watch.positions, event: e.event }])];
+  try {
+    for (const [kind, id, state] of jobs) { ev.target.textContent = `Judging ${id}…`; live[kind + id] = await judge(kind, state); evalTable(); }
+  } catch (e) { $("#eval-summary").insertAdjacentHTML("afterbegin", `<p class="err">${esc(e.message)}</p>`); }
+  ev.target.disabled = false; ev.target.textContent = "Run all 22 through Jev"; rail("gate"); rail("watch");
+};
+
+const views = ["gate", "watch", "eval", "why"];
+function show(v) {
+  views.forEach((x) => { $(`#view-${x}`).hidden = x !== v; $(`#tab-${x}`).setAttribute("aria-selected", x === v); });
+  if (v === "eval") evalTable();
+}
+views.forEach((v) => ($(`#tab-${v}`).onclick = () => { show(v); try { history.replaceState(null, "", "#" + v); } catch {} }));
+
+(async () => {
+  [S, Q] = await Promise.all([fetch("scenarios.json").then((r) => r.json()), fetch("questions.json").then((r) => r.json())]);
+  try {
+    const res = await (await fetch("results.json")).json();
+    for (const r of res.rows) baked[r.kind + r.id] = { ...r, latency_ms: r.ms, model: r.model, usage: { input_tokens: r.tokens }, source: `recorded ${res.ran_at.slice(0, 16).replace("T", " ")} UTC` };
+    $("#keynote").textContent = "Showing recorded Jev results. Add a key to judge live.";
+  } catch { $("#keynote").textContent = "Needed only if the site has no key configured."; }
+  rail("gate"); rail("watch"); render("gate", S.gate[0].id); render("watch", S.watch.events[0].id);
+  const h = location.hash.slice(1); show(views.includes(h) ? h : "gate");
+})();
+</script>

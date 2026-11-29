@@ -13,6 +13,7 @@ Aomi is the upstream service behind a partner's own protocol. The code is an ada
 | Directory | Partner | What it does | Status |
 | --- | --- | --- | --- |
 | [`shadow/`](shadow/) | [Shadow](https://www.shadowbuild.xyz), agent credit lines on Arc | Sells [Aomi Task API](https://staging.aomi.dev/research/introducing-the-aomi-task-api) builds through a Shadow sponsored credit line. A Shadow provider server that resells one Aomi transaction build: the agent stakes what it will pay, the contract pays the provider, the provider buys the task from Aomi after payment and repays the unused stake to the agent's line. Pages: [spec](https://claude.ai/artifact/WmiQtSnyzNWpUHYa6UHqua) · [walkthrough](https://claude.ai/artifact/QADTWRDzrisdVmRV4hMTjT) · [sequence design](https://claude.ai/artifact/FDuY9W5iUNn74SeeS6Ug4K) · [earlier plan, superseded](https://claude.ai/artifact/GSKeayAfX5SCKA76oRJVUB). | Engineering preview for the Shadow public testnet pilot; no live purchase yet |
+| [`jev/`](jev/) | [TypeSafe](https://typesafe.ai) Jev, a fast decision model | Aomi Second Look: Jev judges every agent-wallet commit against what the user asked (sign, ask the owner, block) and triages news and onchain events against open positions. A Cloudflare Pages site and function with 22 labeled cases and an eval script. | Prototype; not wired into Commit Service |
 
 ## Plugin integration: living elsewhere
 
