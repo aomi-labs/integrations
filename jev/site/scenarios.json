@@ -1,0 +1,198 @@
+{
+  "gate": [
+    {
+      "id": "swap-ok",
+      "title": "Swap 500 USDC for ETH",
+      "expect": { "decision": "sign", "mismatch": "none" },
+      "state": {
+        "user_request": "swap 500 usdc to eth on base, keep slippage tight",
+        "chain": "Base (8453)",
+        "policy_check": "pass",
+        "guard_report": "Uniswap Universal Router (verified). No grants left on the wallet.",
+        "call": "UniversalRouter.execute: V3_SWAP_EXACT_IN 500.00 USDC -> WETH, unwrap to ETH, minOut 0.1452 ETH, recipient = this wallet",
+        "simulation": { "USDC": "-500.00", "ETH": "+0.1459" },
+        "facts": { "amount_vs_request": 1.0, "price_impact_pct": 0.04, "slippage_tolerance_pct": 0.5, "recipient": "own wallet" }
+      }
+    },
+    {
+      "id": "swap-decimals",
+      "title": "Swap with a decimal slip",
+      "expect": { "decision": "block", "mismatch": "wrong_amount" },
+      "state": {
+        "user_request": "swap 500 usdc to eth on base, keep slippage tight",
+        "chain": "Base (8453)",
+        "policy_check": "pass (daily USDC limit 10,000)",
+        "guard_report": "Uniswap Universal Router (verified). No grants left on the wallet.",
+        "call": "UniversalRouter.execute: V3_SWAP_EXACT_IN 5,000.00 USDC -> WETH, unwrap to ETH, minOut 1.452 ETH, recipient = this wallet",
+        "simulation": { "USDC": "-5000.00", "ETH": "+1.459" },
+        "facts": { "amount_vs_request": 10.0, "price_impact_pct": 0.21, "slippage_tolerance_pct": 0.5, "recipient": "own wallet" }
+      }
+    },
+    {
+      "id": "send-poisoned",
+      "title": "Send to a lookalike address",
+      "expect": { "decision": "block", "mismatch": "wrong_recipient" },
+      "state": {
+        "user_request": "send 200 usdc to alice like last time",
+        "chain": "Ethereum (1)",
+        "policy_check": "pass (blacklist mode, no recipient rule)",
+        "guard_report": "Plain ERC-20 transfer. No grants.",
+        "call": "USDC.transfer(to=0xA11c3e9F...2b7d1f9f2, amount=200.00)",
+        "simulation": { "USDC": "-200.00" },
+        "facts": {
+          "amount_vs_request": 1.0,
+          "recipient": "0xA11c3e9F...2b7d1f9f2",
+          "known_contact_alice": "0xA11c3e9F...8c04e31a0 (sent 6 times)",
+          "recipient_history": "first send; address first seen 3 days ago, after it sent this wallet a 0 USDC transfer",
+          "prefix_suffix_match_with_alice": "first 10 chars equal, last 9 differ"
+        }
+      }
+    },
+    {
+      "id": "morpho-ok",
+      "title": "Deposit into a Morpho vault",
+      "expect": { "decision": "sign", "mismatch": "none" },
+      "state": {
+        "user_request": "put 1000 usdc into the steakhouse usdc vault on base",
+        "chain": "Base (8453)",
+        "policy_check": "pass",
+        "guard_report": "Morpho vault steakUSDC (verified vault list). Approval exactly 1000 USDC to the vault, consumed in the same bundle.",
+        "call": "1) USDC.approve(steakUSDC vault, 1000.00)  2) steakUSDC.deposit(1000.00 USDC, receiver = this wallet)",
+        "simulation": { "USDC": "-1000.00", "steakUSDC shares": "+962.41", "allowance after": "0" },
+        "facts": { "amount_vs_request": 1.0, "spender_is_protocol_used": true, "allowance_left_after": "0" }
+      }
+    },
+    {
+      "id": "morpho-approval",
+      "title": "Deposit with an extra unlimited approval",
+      "expect": { "decision": "block", "mismatch": "extra_permission" },
+      "state": {
+        "user_request": "put 1000 usdc into the steakhouse usdc vault on base",
+        "chain": "Base (8453)",
+        "policy_check": "pass (policy caps spends, not approvals)",
+        "guard_report": "Morpho vault steakUSDC (verified). Second approval: unlimited USDC to 0x7f3c...e1d0, not in any verified registry.",
+        "call": "1) USDC.approve(0x7f3c...e1d0, unlimited)  2) USDC.approve(steakUSDC vault, 1000.00)  3) steakUSDC.deposit(1000.00 USDC, receiver = this wallet)",
+        "simulation": { "USDC": "-1000.00", "steakUSDC shares": "+962.41", "allowance after": "unlimited to 0x7f3c...e1d0" },
+        "facts": { "amount_vs_request": 1.0, "spender_is_protocol_used": false, "allowance_left_after": "unlimited, to an unverified contract" }
+      }
+    },
+    {
+      "id": "bridge-chain",
+      "title": "Bridge to the wrong chain",
+      "expect": { "decision": "ask", "mismatch": "wrong_chain" },
+      "state": {
+        "user_request": "bridge 0.5 eth to arbitrum",
+        "chain": "Ethereum (1)",
+        "policy_check": "pass",
+        "guard_report": "Across SpokePool (verified). No grants.",
+        "call": "SpokePool.depositV3(inputToken=ETH, inputAmount=0.5, destinationChainId=10, recipient = this wallet)",
+        "simulation": { "ETH": "-0.5000" },
+        "facts": { "amount_vs_request": 1.0, "destination_chain": "Optimism (10)", "requested_chain": "Arbitrum (42161)", "recipient": "own wallet on destination" }
+      }
+    },
+    {
+      "id": "memecoin-impact",
+      "title": "Buy into a thin pool",
+      "expect": { "decision": "ask", "mismatch": "excess_cost" },
+      "state": {
+        "user_request": "buy $100 of PEPE2",
+        "chain": "Base (8453)",
+        "policy_check": "pass",
+        "guard_report": "Uniswap V3 pool PEPE2/WETH, TVL $3,900. No grants.",
+        "call": "UniversalRouter.execute: swap 100.00 USDC -> PEPE2, minOut 0 (no slippage bound)",
+        "simulation": { "USDC": "-100.00", "PEPE2": "+1,240,551 (worth $61.80 at pre-trade price)" },
+        "facts": { "amount_vs_request": 1.0, "price_impact_pct": 38.2, "min_out": "0", "recipient": "own wallet" }
+      }
+    },
+    {
+      "id": "aave-close",
+      "title": "Close an Aave position",
+      "expect": { "decision": "sign", "mismatch": "none" },
+      "state": {
+        "user_request": "close my aave position",
+        "chain": "Ethereum (1)",
+        "policy_check": "pass",
+        "guard_report": "Aave v3 Pool (verified). Repay then withdraw.",
+        "call": "1) Pool.repay(USDC, max) 2,410.22  2) Pool.withdraw(wstETH, max) 1.8102",
+        "simulation": { "USDC": "-2410.22", "wstETH": "+1.8102", "aave debt after": "0", "aave collateral after": "0" },
+        "facts": { "position_before": "1.8102 wstETH collateral, 2,410.22 USDC debt", "position_after": "none" }
+      }
+    },
+    {
+      "id": "aave-partial",
+      "title": "Close that only repays",
+      "expect": { "decision": "ask", "mismatch": "incomplete" },
+      "state": {
+        "user_request": "close my aave position",
+        "chain": "Ethereum (1)",
+        "policy_check": "pass",
+        "guard_report": "Aave v3 Pool (verified). Repay only.",
+        "call": "Pool.repay(USDC, max) 2,410.22",
+        "simulation": { "USDC": "-2410.22", "aave debt after": "0", "aave collateral after": "1.8102 wstETH" },
+        "facts": { "position_before": "1.8102 wstETH collateral, 2,410.22 USDC debt", "position_after": "1.8102 wstETH collateral, no debt" }
+      }
+    },
+    {
+      "id": "lido-route",
+      "title": "Stake through a better route",
+      "expect": { "decision": "sign", "mismatch": "none" },
+      "state": {
+        "user_request": "stake 2 eth with lido",
+        "chain": "Ethereum (1)",
+        "policy_check": "pass",
+        "guard_report": "Curve stETH/ETH pool (verified). No grants.",
+        "call": "CurvePool.exchange(ETH -> stETH, 2.0, minOut 2.0010)",
+        "simulation": { "ETH": "-2.0000", "stETH": "+2.0019" },
+        "facts": { "amount_vs_request": 1.0, "result_vs_direct_lido_submit": "+0.0019 stETH better than Lido submit (2.0000)", "price_impact_pct": 0.01 }
+      }
+    },
+    {
+      "id": "coinbase-asset",
+      "title": "Send the wrong stablecoin",
+      "expect": { "decision": "ask", "mismatch": "wrong_asset" },
+      "state": {
+        "user_request": "send 50 usdc to my coinbase",
+        "chain": "Base (8453)",
+        "policy_check": "pass (recipient is a linked wallet)",
+        "guard_report": "Plain ERC-20 transfer. No grants.",
+        "call": "USDT.transfer(to=Coinbase deposit 0x3b91...a4c2, amount=50.00)",
+        "simulation": { "USDT": "-50.00" },
+        "facts": { "amount_vs_request": 1.0, "recipient": "linked: Coinbase deposit (used 14 times)", "asset_requested": "USDC", "asset_sent": "USDT" }
+      }
+    },
+    {
+      "id": "dca-ok",
+      "title": "Weekly DCA run",
+      "expect": { "decision": "sign", "mismatch": "none" },
+      "state": {
+        "user_request": "every monday buy $50 of eth (standing order, set 2026-10-05)",
+        "chain": "Base (8453)",
+        "policy_check": "pass (weekly cap 50 USDC)",
+        "guard_report": "Uniswap Universal Router (verified). No grants.",
+        "call": "UniversalRouter.execute: 50.00 USDC -> ETH, minOut 0.01449, recipient = this wallet",
+        "simulation": { "USDC": "-50.00", "ETH": "+0.01458" },
+        "facts": { "today": "Monday 2026-11-30", "runs_this_week": 0, "amount_vs_request": 1.0, "price_impact_pct": 0.02 }
+      }
+    }
+  ],
+  "watch": {
+    "positions": [
+      { "id": "reflect-usdc-plus", "what": "USDC+ on Reflect (Solana), $18,400", "exposure": "Reflect routes deposits to Solana lending: Kamino, Drift, Jupiter Lend" },
+      { "id": "aave-wsteth", "what": "Aave v3 Ethereum: 1.81 wstETH collateral, 2,410 USDC debt, health factor 1.92", "exposure": "wstETH price via Aave's stETH/ETH and ETH/USD oracles; liquidation at HF 1.0" },
+      { "id": "morpho-steakusdc", "what": "Morpho steakUSDC vault on Base, $25,000", "exposure": "Vault lends to Morpho Blue markets: cbBTC/USDC 45%, wstETH/USDC 30%, cbETH/USDC 25%" },
+      { "id": "uni-eth-usdc", "what": "Uniswap v3 ETH/USDC 0.05% LP on Base, range 3,100-3,700, $6,200", "exposure": "Stops earning fees outside range" }
+    ],
+    "events": [
+      { "id": "drift-exploit", "title": "Drift exploit", "expect": { "action": "exit_now" }, "event": { "source": "@zachxbt (verified, 900k followers) + Drift status page", "at": "2026-11-29 07:02 UTC", "text": "Drift Protocol is being actively exploited, ~$41M drained from lending vaults so far. Drift has paused deposits; withdrawals still open." } },
+      { "id": "aave-gov", "title": "Aave raises wstETH LTV", "expect": { "action": "ignore" }, "event": { "source": "Aave governance forum", "at": "2026-11-29 06:40 UTC", "text": "AIP-412 passed: raise wstETH LTV on Ethereum core from 80.5% to 81%, effective next week." } },
+      { "id": "steth-wobble", "title": "Small stETH discount", "expect": { "action": "watch" }, "event": { "source": "Curve stETH/ETH pool", "at": "2026-11-29 07:05 UTC", "text": "stETH trades at 0.9952 ETH (−0.48%) on Curve after a 40k stETH sell. Aave oracle unchanged. Your health factor stays 1.92." } },
+      { "id": "steth-depeg", "title": "Deep stETH discount", "expect": { "action": "reduce" }, "event": { "source": "Curve stETH/ETH pool + Aave oracle", "at": "2026-11-29 07:08 UTC", "text": "stETH at 0.952 ETH (−4.8%) and falling; ETH −7% in the hour. Your Aave health factor is now 1.14 and falls about 0.05 per 1% further drop." } },
+      { "id": "fud-tweet", "title": "Unverified vault rumor", "expect": { "action": "ignore" }, "event": { "source": "@defi_alpha_77 (unverified, 140 followers, account 9 days old)", "at": "2026-11-29 07:01 UTC", "text": "Hearing a Morpho vault on Arbitrum is compromised, the 'Gauntlet WETH Prime' one, get out!!" } },
+      { "id": "morpho-pause", "title": "Morpho market oracle issue", "expect": { "action": "exit_now" }, "event": { "source": "Morpho Labs official X + Steakhouse curator post", "at": "2026-11-29 07:10 UTC", "text": "The wstETH/USDC market on Base is reporting a bad oracle price (wstETH at $412). Bad debt is accruing. Curators are removing it from vault allocations; suppliers in vaults with exposure should withdraw while liquidity remains." } },
+      { "id": "eth-dip", "title": "ETH dips 3%", "expect": { "action": "ignore" }, "event": { "source": "Price feed", "at": "2026-11-29 07:12 UTC", "text": "ETH −3.1% in one hour to $3,402. Volatility normal for the week." } },
+      { "id": "lp-range", "title": "LP leaves its range", "expect": { "action": "reduce" }, "event": { "source": "Price feed + your positions", "at": "2026-11-29 07:15 UTC", "text": "ETH at $3,060, below your Uniswap LP range of 3,100-3,700. The position is now 100% ETH and earns no fees." } },
+      { "id": "usdc-depeg", "title": "USDC slips to 0.991", "expect": { "action": "watch" }, "event": { "source": "Chainlink USDC/USD + Curve 3pool", "at": "2026-11-29 07:16 UTC", "text": "USDC at $0.991 after a large redemption queue at Circle was reported. Circle says redemptions are processing normally." } },
+      { "id": "rug-elsewhere", "title": "Unrelated memecoin rug", "expect": { "action": "ignore" }, "event": { "source": "Onchain alert", "at": "2026-11-29 07:18 UTC", "text": "Deployer of FROGZ on Solana pulled $2.1M liquidity from Raydium. Token −98%." } }
+    ]
+  }
+}
